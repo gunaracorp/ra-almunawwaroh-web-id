@@ -1,0 +1,412 @@
+<?php
+/**
+ * RA AL-MUNAWWAROH OS — SKEMA TABEL
+ * Mendukung MySQL/MariaDB (produksi) dan SQLite (demo).
+ * Tidak perlu diedit; install.php yang menjalankan ini.
+ */
+
+declare(strict_types=1);
+
+/** Kolom waktu pembuatan per driver. */
+function tanda_waktu(string $kolom): string
+{
+    global $DB_DRIVER;
+    if ($DB_DRIVER === 'sqlite') {
+        return "{$kolom} TEXT DEFAULT (datetime('now','localtime'))";
+    }
+    return "{$kolom} DATETIME DEFAULT CURRENT_TIMESTAMP";
+}
+
+function skema_tabel(): array
+{
+    $w = fn(string $k) => tanda_waktu($k);
+    return [
+        'guru' => "CREATE TABLE guru (
+            id VARCHAR(32) PRIMARY KEY,
+            nama VARCHAR(100) NOT NULL,
+            username VARCHAR(50) NOT NULL UNIQUE,
+            password_hash VARCHAR(255) NOT NULL,
+            peran VARCHAR(30) NOT NULL,
+            posisi VARCHAR(50) DEFAULT '',
+            emoji VARCHAR(16) DEFAULT '👩‍🏫',
+            aktif INTEGER DEFAULT 1,
+            {$w('dibuat_pada')}
+        )",
+
+        'siswa' => "CREATE TABLE siswa (
+            id VARCHAR(32) PRIMARY KEY,
+            nama VARCHAR(100) NOT NULL,
+            kelompok VARCHAR(5) NOT NULL,
+            kelas VARCHAR(30) NOT NULL,
+            wali VARCHAR(100) DEFAULT '',
+            tahun_lahir INTEGER,
+            bintang INTEGER DEFAULT 0,
+            emoji VARCHAR(16) DEFAULT '🧒',
+            guru_id VARCHAR(32),
+            kode_keluarga VARCHAR(12) DEFAULT '',
+            aktif INTEGER DEFAULT 1,
+            {$w('dibuat_pada')}
+        )",
+
+        'absensi' => "CREATE TABLE absensi (
+            id VARCHAR(32) PRIMARY KEY,
+            siswa_id VARCHAR(32) NOT NULL,
+            tanggal DATE NOT NULL,
+            status VARCHAR(10) NOT NULL,
+            catatan VARCHAR(200) DEFAULT '',
+            penulis VARCHAR(100) DEFAULT '',
+            {$w('dibuat_pada')},
+            UNIQUE (siswa_id, tanggal)
+        )",
+
+        'observasi' => "CREATE TABLE observasi (
+            id VARCHAR(32) PRIMARY KEY,
+            siswa_id VARCHAR(32) NOT NULL,
+            tanggal DATE NOT NULL,
+            dimensi VARCHAR(60) NOT NULL,
+            catatan TEXT NOT NULL,
+            bintang INTEGER DEFAULT 0,
+            penulis VARCHAR(100) DEFAULT '',
+            capaian VARCHAR(12) DEFAULT '',
+            tindak_lanjut TEXT DEFAULT '',
+            {$w('dibuat_pada')}
+        )
+        ; CREATE INDEX idx_obs_siswa ON observasi (siswa_id, tanggal)",
+
+        'pengumuman' => "CREATE TABLE pengumuman (
+            id VARCHAR(32) PRIMARY KEY,
+            judul VARCHAR(200) NOT NULL,
+            isi TEXT NOT NULL,
+            audiens VARCHAR(20) DEFAULT 'semua',
+            prioritas VARCHAR(10) DEFAULT 'biasa',
+            penulis VARCHAR(100) DEFAULT '',
+            tanggal DATE NOT NULL,
+            {$w('dibuat_pada')}
+        )",
+
+        'prestasi' => "CREATE TABLE prestasi (
+            id VARCHAR(32) PRIMARY KEY,
+            siswa_id VARCHAR(32) NOT NULL,
+            judul VARCHAR(200) NOT NULL,
+            emoji VARCHAR(16) DEFAULT '🏅',
+            tanggal DATE NOT NULL,
+            {$w('dibuat_pada')}
+        )",
+
+        'doa' => "CREATE TABLE doa (
+            id VARCHAR(32) PRIMARY KEY,
+            judul VARCHAR(100) NOT NULL,
+            teks_arab TEXT,
+            teks_latin TEXT,
+            arti TEXT,
+            urutan INTEGER DEFAULT 0
+        )",
+
+        'doa_track' => "CREATE TABLE doa_track (
+            siswa_id VARCHAR(32) NOT NULL,
+            tanggal DATE NOT NULL,
+            doa_id VARCHAR(32) NOT NULL,
+            {$w('dicatat_pada')},
+            PRIMARY KEY (siswa_id, tanggal, doa_id)
+        )",
+
+        'materi' => "CREATE TABLE materi (
+            id VARCHAR(32) PRIMARY KEY,
+            judul VARCHAR(150) NOT NULL,
+            jenis VARCHAR(30) NOT NULL,
+            mapel VARCHAR(30) NOT NULL,
+            kelompok VARCHAR(10) DEFAULT 'semua',
+            emoji VARCHAR(16) DEFAULT '📚',
+            isi TEXT NOT NULL,
+            {$w('dibuat_pada')}
+        )",
+
+        'sistem_dunia' => "CREATE TABLE sistem_dunia (
+            id INTEGER PRIMARY KEY,
+            nama VARCHAR(100) NOT NULL,
+            negara VARCHAR(50) NOT NULL,
+            sistem VARCHAR(120) NOT NULL,
+            kekuatan TEXT NOT NULL,
+            adaptasi TEXT NOT NULL,
+            emoji VARCHAR(16)
+        )",
+
+        'roadmap_99' => "CREATE TABLE roadmap_99 (
+            id INTEGER PRIMARY KEY,
+            fase INTEGER NOT NULL,
+            nama_fase VARCHAR(80) NOT NULL,
+            judul VARCHAR(200) NOT NULL,
+            deskripsi TEXT NOT NULL,
+            hasil TEXT NOT NULL,
+            pemilik VARCHAR(80) NOT NULL,
+            status VARCHAR(12) DEFAULT 'TERJADWAL',
+            jadwal DATE NOT NULL
+        )",
+
+        'pengaturan' => "CREATE TABLE pengaturan (
+            kunci VARCHAR(50) PRIMARY KEY,
+            nilai TEXT
+        )",
+
+        // Fase 2 — Roadmap #20 "Portofolio Karya Sederhana":
+        // karya anak dikirim dari Zona Anak, ditinjau guru, lalu diterbitkan.
+        'karya' => "CREATE TABLE karya (
+            id VARCHAR(32) PRIMARY KEY,
+            siswa_id VARCHAR(32) NOT NULL,
+            judul VARCHAR(150) NOT NULL,
+            emoji VARCHAR(16) DEFAULT '🎨',
+            isi TEXT NOT NULL,
+            status VARCHAR(12) DEFAULT 'MENUNGGU',
+            peninjau VARCHAR(100) DEFAULT '',
+            tanggal DATE NOT NULL,
+            {$w('dibuat_pada')}
+        )
+        ; CREATE INDEX idx_karya_siswa ON karya (siswa_id, status)",
+
+        // Fase 3 — Roadmap #27 "RPPH Mingguan": satu rencana mingguan (rppm)
+        // berisi 5 rencana harian (rpph, Senin–Jumat).
+        'rppm' => "CREATE TABLE rppm (
+            id VARCHAR(32) PRIMARY KEY,
+            kelompok VARCHAR(2) NOT NULL,
+            semester VARCHAR(2) NOT NULL,
+            tahun_ajaran VARCHAR(12) NOT NULL,
+            tema VARCHAR(100) NOT NULL,
+            sub_tema VARCHAR(150) DEFAULT '',
+            minggu_mulai DATE NOT NULL,
+            minggu_selesai DATE NOT NULL,
+            catatan TEXT DEFAULT '',
+            status VARCHAR(10) DEFAULT 'DRAF',
+            penulis VARCHAR(100) DEFAULT '',
+            {$w('dibuat_pada')}
+        )
+        ; CREATE INDEX idx_rppm_minggu ON rppm (minggu_mulai DESC)",
+
+        'rpph' => "CREATE TABLE rpph (
+            id VARCHAR(32) PRIMARY KEY,
+            rppm_id VARCHAR(32) NOT NULL,
+            hari INTEGER NOT NULL,
+            tanggal DATE NOT NULL,
+            pembuka TEXT DEFAULT '',
+            inti TEXT DEFAULT '',
+            istirahat TEXT DEFAULT '',
+            penutup TEXT DEFAULT '',
+            UNIQUE (rppm_id, hari)
+        )",
+
+        // Fase 3 — Roadmap #31 "Evaluasi Semester Otomatis": snapshot rapor
+        // per siswa per semester; disusun dari data, difinalisasi guru.
+        'laporan' => "CREATE TABLE laporan (
+            id VARCHAR(32) PRIMARY KEY,
+            siswa_id VARCHAR(32) NOT NULL,
+            semester VARCHAR(2) NOT NULL,
+            tahun_ajaran VARCHAR(12) NOT NULL,
+            data TEXT NOT NULL,
+            catatan_guru TEXT DEFAULT '',
+            status VARCHAR(10) DEFAULT 'DRAF',
+            penyusun VARCHAR(100) DEFAULT '',
+            diperbarui DATE DEFAULT '',
+            UNIQUE (siswa_id, semester, tahun_ajaran)
+        )",
+
+        // Fase 4 — Roadmap #38 "Pesan Dua Arah": percakapan guru ↔ keluarga
+        // per anak. dibaca = 1 berarti sudah dibaca pihak PENERIMA pesan
+        // (lawan arah pengirim: keluarga membaca pesan guru, sebaliknya).
+        'pesan' => "CREATE TABLE pesan (
+            id VARCHAR(32) PRIMARY KEY,
+            siswa_id VARCHAR(32) NOT NULL,
+            pengirim VARCHAR(10) NOT NULL,
+            nama VARCHAR(100) NOT NULL,
+            isi TEXT NOT NULL,
+            dibaca INTEGER DEFAULT 0,
+            {$w('dibuat_pada')}
+        )
+        ; CREATE INDEX idx_pesan_siswa ON pesan (siswa_id, dibuat_pada)",
+
+        // Fase 5 — Roadmap #41 "PPDB Online v1": pendaftaran peserta didik
+        // baru dari halaman publik. no_daftar menjadi rahasia kecil pemohon
+        // untuk melacak status tanpa perlu akun.
+        'ppdb' => "CREATE TABLE ppdb (
+            id VARCHAR(32) PRIMARY KEY,
+            no_daftar VARCHAR(20) NOT NULL UNIQUE,
+            nama_anak VARCHAR(100) NOT NULL,
+            jenis_kelamin VARCHAR(1) NOT NULL,
+            tanggal_lahir DATE NOT NULL,
+            kelompok VARCHAR(1) NOT NULL,
+            nama_wali VARCHAR(100) NOT NULL,
+            hubungan VARCHAR(30) DEFAULT 'Wali',
+            telepon VARCHAR(20) NOT NULL,
+            alamat TEXT NOT NULL,
+            catatan TEXT DEFAULT '',
+            gelombang INTEGER DEFAULT 1,
+            status VARCHAR(12) DEFAULT 'MENUNGGU',
+            catatan_verifikasi TEXT DEFAULT '',
+            verifikator VARCHAR(100) DEFAULT '',
+            siswa_id VARCHAR(32) DEFAULT '',
+            {$w('dibuat_pada')}
+        )
+        ; CREATE INDEX idx_ppdb_status ON ppdb (status, dibuat_pada)",
+
+        // Fase 5 — Roadmap #53 "Papan Risiko": register risiko lembaga.
+        // skor = kemungkinan (1-5) x dampak (1-5); 1-4 rendah, 5-9 sedang,
+        // 10-14 tinggi, 15-25 kritis (lihat level_risiko() di functions).
+        'risiko' => "CREATE TABLE risiko (
+            id VARCHAR(32) PRIMARY KEY,
+            kode VARCHAR(10) NOT NULL,
+            kategori VARCHAR(30) NOT NULL,
+            judul VARCHAR(150) NOT NULL,
+            deskripsi TEXT NOT NULL,
+            kemungkinan INTEGER NOT NULL,
+            dampak INTEGER NOT NULL,
+            skor INTEGER NOT NULL,
+            mitigasi TEXT NOT NULL,
+            pemilik VARCHAR(100) NOT NULL,
+            tenggat DATE NOT NULL,
+            status VARCHAR(12) DEFAULT 'AKTIF',
+            {$w('dibuat_pada')}
+        )
+        ; CREATE INDEX idx_risiko_status ON risiko (status, skor)",
+    ];
+}
+
+/**
+ * Fase 5 — migrasi tambahan yang aman untuk instalasi lama (v1.3.0).
+ * Aditif & idempoten: tabel `ppdb` dan `risiko` dibuat bila belum ada.
+ * Data lama tidak pernah diubah/dihapus. Dipanggil dari api.php &
+ * index.php — sekali per proses.
+ */
+function pastikan_fase5(): void
+{
+    static $sudah = false;
+    if ($sudah) return;
+    $sudah = true;
+
+    $pdo = db();
+
+    if (!tabel_ada('siswa')) {
+        return; // belum terpasang sama sekali — install.php yang mengurus
+    }
+
+    if (!tabel_ada('ppdb')) {
+        $pdo->exec("CREATE TABLE ppdb (
+            id VARCHAR(32) PRIMARY KEY,
+            no_daftar VARCHAR(20) NOT NULL UNIQUE,
+            nama_anak VARCHAR(100) NOT NULL,
+            jenis_kelamin VARCHAR(1) NOT NULL,
+            tanggal_lahir DATE NOT NULL,
+            kelompok VARCHAR(1) NOT NULL,
+            nama_wali VARCHAR(100) NOT NULL,
+            hubungan VARCHAR(30) DEFAULT 'Wali',
+            telepon VARCHAR(20) NOT NULL,
+            alamat TEXT NOT NULL,
+            catatan TEXT DEFAULT '',
+            gelombang INTEGER DEFAULT 1,
+            status VARCHAR(12) DEFAULT 'MENUNGGU',
+            catatan_verifikasi TEXT DEFAULT '',
+            verifikator VARCHAR(100) DEFAULT '',
+            siswa_id VARCHAR(32) DEFAULT '',
+            " . tanda_waktu('dibuat_pada') . "
+        )");
+        try {
+            $pdo->exec('CREATE INDEX idx_ppdb_status ON ppdb (status, dibuat_pada)');
+        } catch (Throwable $e) {
+            // indeks duplikat/tidak didukung — bukan masalah
+        }
+    }
+
+    if (!tabel_ada('risiko')) {
+        $pdo->exec("CREATE TABLE risiko (
+            id VARCHAR(32) PRIMARY KEY,
+            kode VARCHAR(10) NOT NULL,
+            kategori VARCHAR(30) NOT NULL,
+            judul VARCHAR(150) NOT NULL,
+            deskripsi TEXT NOT NULL,
+            kemungkinan INTEGER NOT NULL,
+            dampak INTEGER NOT NULL,
+            skor INTEGER NOT NULL,
+            mitigasi TEXT NOT NULL,
+            pemilik VARCHAR(100) NOT NULL,
+            tenggat DATE NOT NULL,
+            status VARCHAR(12) DEFAULT 'AKTIF',
+            " . tanda_waktu('dibuat_pada') . "
+        )");
+        try {
+            $pdo->exec('CREATE INDEX idx_risiko_status ON risiko (status, skor)');
+        } catch (Throwable $e) {
+            // indeks duplikat/tidak didukung — bukan masalah
+        }
+    }
+}
+
+/**
+ * Fase 4 — migrasi tambahan yang aman untuk instalasi lama (v1.2.0).
+ * Sifatnya aditif & idempoten: tabel `pesan` dibuat bila belum ada,
+ * kolom `siswa.kode_keluarga` ditambah bila belum ada, dan kode akses
+ * keluarga diisi untuk siswa yang belum punya. Data lama tidak pernah
+ * diubah/dihapus. Dipanggil dari api.php & index.php — sekali per proses.
+ */
+function pastikan_fase4(): void
+{
+    static $sudah = false;
+    if ($sudah) return;
+    $sudah = true;
+
+    global $DB_DRIVER;
+    $pdo = db();
+
+    if (!tabel_ada('siswa')) {
+        return; // belum terpasang sama sekali — install.php yang mengurus
+    }
+
+    // 1) tabel pesan
+    if (!tabel_ada('pesan')) {
+        $pdo->exec("CREATE TABLE pesan (
+            id VARCHAR(32) PRIMARY KEY,
+            siswa_id VARCHAR(32) NOT NULL,
+            pengirim VARCHAR(10) NOT NULL,
+            nama VARCHAR(100) NOT NULL,
+            isi TEXT NOT NULL,
+            dibaca INTEGER DEFAULT 0,
+            " . tanda_waktu('dibuat_pada') . "
+        )");
+        try {
+            $pdo->exec('CREATE INDEX idx_pesan_siswa ON pesan (siswa_id, dibuat_pada)');
+        } catch (Throwable $e) {
+            // indeks duplikat/tidak didukung — bukan masalah
+        }
+    }
+
+    // 2) kolom kode_keluarga pada siswa
+    $kolomAda = false;
+    if ($DB_DRIVER === 'sqlite') {
+        foreach ($pdo->query('PRAGMA table_info(siswa)') as $kol) {
+            if (mb_strtolower((string)$kol['name']) === 'kode_keluarga') $kolomAda = true;
+        }
+    } else {
+        $q = $pdo->prepare("SHOW COLUMNS FROM siswa LIKE 'kode_keluarga'");
+        $q->execute();
+        $kolomAda = $q->fetch() !== false;
+    }
+    if (!$kolomAda) {
+        $pdo->exec("ALTER TABLE siswa ADD COLUMN kode_keluarga VARCHAR(12) NOT NULL DEFAULT ''");
+    }
+
+    // 3) isi kode untuk siswa yang belum punya (acak & unik)
+    $q = $pdo->query("SELECT id FROM siswa WHERE kode_keluarga IS NULL OR kode_keluarga = ''");
+    $tanpaKode = $q->fetchAll(PDO::FETCH_COLUMN);
+    if ($tanpaKode) {
+        $ada = $pdo->query('SELECT kode_keluarga FROM siswa WHERE kode_keluarga IS NOT NULL AND kode_keluarga <> \'\'')->fetchAll(PDO::FETCH_COLUMN);
+        $dipakai = array_map('strtoupper', $ada);
+        $qIsi = $pdo->prepare('UPDATE siswa SET kode_keluarga = ? WHERE id = ?');
+        foreach ($tanpaKode as $idSiswa) {
+            do {
+                $huruf = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                $kode = '';
+                for ($i = 0; $i < 6; $i++) {
+                    $kode .= $huruf[random_int(0, strlen($huruf) - 1)];
+                }
+            } while (in_array($kode, $dipakai, true));
+            $dipakai[] = $kode;
+            $qIsi->execute([$kode, $idSiswa]);
+        }
+    }
+}
