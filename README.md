@@ -1,8 +1,8 @@
-<!-- Aplikasi Web RA AL-MUNAWWAROH OS v1.9.0 | Design by digiman.id (PT Digital Bisnis Manajemen) | Licensing by PT Top Konsultan Internasional (pusatperizinan.com) | Hosting & domain by juraganwebsite.web.id -->
+<!-- Aplikasi Web RA AL-MUNAWWAROH OS v1.9.2 | Design by digiman.id (PT Digital Bisnis Manajemen) | Licensing by PT Top Konsultan Internasional (pusatperizinan.com) | Hosting & domain by juraganwebsite.web.id -->
 
 ![Logo resmi RA AL-MUNAWWAROH](assets/img/logo-resmi-transparan.png)
 
-# Aplikasi Web RA AL-MUNAWWAROH OS — v1.9.0
+# Aplikasi Web RA AL-MUNAWWAROH OS — v1.9.2
 
 Aplikasi PHP + MySQL murni (tanpa composer, tanpa build step) yang menjalankan
 situs publik dan supra-sistem internal RA AL-MUNAWWAROH:
@@ -195,6 +195,24 @@ app-web/
 - **AI Pendamping 100% lokal (Fase 7)**: heuristik NLP di server sekolah —
   tanpa API pihak ketiga, tanpa composer, tanpa data anak keluar sekolah.
 - Performa: nol dependensi front-end, animasi CSS GPU-ringan, nyaman di 3G.
+
+## Autodeploy cPanel (v1.9.2 — pola komprenusa, 3 TIER + rollback)
+
+Setiap push ke `main` kini tayang otomatis di `almunawwaroh.web.id` tanpa
+upload zip — infrastruktur identik dengan repo `gunaracorp/komprenusa`:
+
+- **TIER 1** — `.cpanel.yml` di akar repo: cPanel → Git Version Control →
+  "Deploy from HEAD" (menjalankan `.cpanel/deploy.sh`).
+- **TIER 2** — cron cPanel 15 menit: `.cpanel/autopull.sh` menarik commit
+  baru lalu deploy otomatis.
+- **TIER 3** — GitHub Actions `.github/workflows/cpanel-deploy.yml`:
+  memicu deploy cPanel (UAPI) saat push, non-fatal bila secrets kosong.
+- **Rollback 1-klik** — `.cpanel/rollback.sh` memulihkan 1 dari 5 arsip
+  rilis otomatis di `~/ra-almunawwaroh-releases/`.
+
+deploy.sh **tidak pernah** menimpa `config.php`, `data/backup/`,
+`data/*.sqlite*`, dan tidak menghidupkan kembali `install.php` yang sudah
+dihapus. Panduan lengkap: `PANDUAN-DEPLOY-cPanel.txt`.
 
 ## Mulai cepat (ringkas)
 

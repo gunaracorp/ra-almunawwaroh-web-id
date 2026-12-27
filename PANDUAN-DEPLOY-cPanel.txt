@@ -1,0 +1,90 @@
+══════════════════════════════════════════════════════════════════════
+ PANDUAN AUTODEPLOY cPanel — RA AL-MUNAWWAROH OS (Aplikasi Web v1.9.2)
+ Pola identik dengan repo gunaracorp/komprenusa — 3 TIER + rollback
+══════════════════════════════════════════════════════════════════════
+
+■ RINGKASAN
+
+Setiap `git push` ke branch main kini otomatis tayang di
+https://almunawwaroh.web.id tanpa upload zip manual. Ada 3 lapis
+(saling cadangan — bila satu gagal, lapis berikutnya tetap jalan):
+
+  TIER 1  cPanel Git Version Control  → tombol "Deploy from HEAD"
+  TIER 2  Cron autopull.sh tiap 15 menit → tarik + deploy otomatis
+  TIER 3  GitHub Actions UAPI → picu deploy cPanel detik itu juga
+
+Keamanan bawaan deploy.sh (berlaku di semua TIER):
+  • config.php TIDAK PERNAH ditimpa (kredensial DB Anda aman).
+  • data/backup/ (backup harian .sql.gz) & data/*.sqlite* aman.
+  • install.php yang sudah Anda hapus TIDAK dihidupkan kembali.
+  • Sebelum tiap deploy, public_html diarsipkan ke
+    ~/ra-almunawwaroh-releases/<timestamp> (retensi 5 rilis)
+    → rollback 1-klik kapan pun.
+
+■ TIER 1 — PASANG SATU KALI DI cPanel (wajib)
+
+ 1. cPanel → Files → "Git Version Control" → Create.
+ 2. Isi:
+      Clone URL       : https://github.com/gunaracorp/ra-almunawwaroh-web-id
+                        (repo privat? pakai
+                         https://TOKEN_ANDA@github.com/gunaracorp/ra-almunawwaroh-web-id)
+      Repository Path : /home/USER/repositories/ra-almunawwaroh-web-id
+      Branch          : main
+ 3. Klik Create → tunggu clone selesai.
+ 4. Buka repo → tab "Manage" → klik "Pull or Deploy".
+ 5. Klik tombol "Deploy from HEAD" → log deploy tampil di layar.
+    Selesai: buka https://almunawwaroh.web.id — situs versi baru tayang.
+
+ Catatan pertama kali: bila public_html Anda berisi versi lama hasil
+ upload zip, deploy pertama OTOMATIS mengarsipkannya dulu ke
+ ~/ra-almunawwaroh-releases/ lalu menimpanya dengan versi repo —
+ config.php lama Anda tidak disentuh sedikit pun.
+
+■ TIER 2 — CRON AUTOPULL (disarankan, deploy ≤15 menit setelah push)
+
+ 1. cPanel → Advanced → "Cron Jobs" → Add New Cron Job.
+ 2. Common Setting: "Every 15 minutes" (*/15 * * * *).
+ 3. Command (ganti USER sesuai username cPanel Anda):
+      /bin/bash /home/USER/repositories/ra-almunawwaroh-web-id/.cpanel/autopull.sh
+ 4. Save. Setiap 15 menit: cek GitHub → ada commit baru → tarik + deploy
+    (dengan arsip rilis otomatis). Sudah sinkron? tidak melakukan apa-apa.
+
+■ TIER 3 — GITHUB ACTIONS UAPI (opsional, deploy instan)
+
+ 1. cPanel → Security → "Manage API Tokens" → Generate (nama: github-deploy).
+ 2. GitHub repo → Settings → Secrets and variables → Actions → New
+    repository secret (4 butir):
+      CPANEL_HOST      : almunawwaroh.web.id
+      CPANEL_USER      : username cPanel Anda
+      CPANEL_TOKEN     : token API dari langkah 1
+      CPANEL_REPO_ROOT : /home/USER/repositories/ra-almunawwaroh-web-id
+ 3. Selesai. Tiap push ke main: workflow .github/workflows/cpanel-deploy.yml
+    memicu deploy cPanel langsung. Bila WAF hosting menantang request dari
+    IP GitHub, job berstatus warning non-fatal — Tier 2 tetap deploy ≤15 menit.
+
+■ ROLLBACK 1-KLIK (bila versi baru bermasalah)
+
+ Di terminal cPanel (atau Cron/SSH):
+    /bin/bash ~/repositories/ra-almunawwaroh-web-id/.cpanel/rollback.sh
+     → tampil daftar arsip → pilih nomor, atau:
+    /bin/bash .cpanel/rollback.sh --ya          ← langsung ke arsip terbaru
+    /bin/bash .cpanel/rollback.sh 20261227-090000  ← rilis spesifik
+ config.php, database, dan backup TIDAK disentuh — hanya file aplikasi
+ yang dikembalikan. Setelah rollback, masih bisa maju lagi (arsip
+ pre-rollback dibuat otomatis).
+
+■ VERIFIKASI SEHAT SETELAH DEPLOY
+
+ • https://almunawwaroh.web.id/status.php → {"status":"ok"} + versi.
+ • cPanel File Manager → public_html → .last-deploy.txt → berisi tanggal
+   deploy terakhir + nomor commit.
+ • ~/ra-almunawwaroh-releases/ → arsip 5 rilis terakhir tersedia.
+
+■ ALUR KERJA HARIAN (tim RA)
+
+ 1. Edit lokal / edit di GitHub web → commit ke main → push.
+ 2. Deploy jalan sendiri (TIER 3 instan, atau TIER 2 ≤15 menit).
+ 3. Cek status.php bila ingin memastikan.
+ 4. Ada masalah? rollback 1-klik, perbaiki, push lagi.
+
+RA AL-MUNAWWAROH — TUNAS ISLAMI · Deploy cPanel Git Autodeploy v1 (2026)
