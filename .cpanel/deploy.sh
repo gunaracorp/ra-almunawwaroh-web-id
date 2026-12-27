@@ -43,6 +43,7 @@ if [ -f "$DEST/index.php" ] && [ -f "$DEST/includes/db.php" ]; then
             --exclude='.git/' \
             --exclude='.github/' \
             --exclude='.cpanel/' \
+            --exclude='.cpanel.yml' \
             --exclude='config.php' \
             --exclude='data/backup/' \
             --exclude='*.sqlite' \
@@ -81,6 +82,7 @@ if command -v rsync >/dev/null 2>&1; then
         --exclude='.git/' \
         --exclude='.github/' \
         --exclude='.cpanel/' \
+        --exclude='.cpanel.yml' \
         --exclude='config.php' \
         --exclude='data/backup/' \
         --exclude='*.sqlite' \
